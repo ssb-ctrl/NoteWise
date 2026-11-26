@@ -162,7 +162,7 @@ st.markdown("""
 <style>
 ...
 """, unsafe_allow_html=True)
-st.markdown("## AskMyNotes")
+st.markdown("## NoteWise")
 st.caption("Upload your notes and ask questions grounded in their content")
 
 col1, col2 = st.columns([1, 4], gap="small")
