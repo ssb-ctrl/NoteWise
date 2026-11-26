@@ -1,4 +1,4 @@
-# 📘 AskMyNotes
+# 📘 NoteWise
 
 **NoteWise** is a Streamlit-based AI application that lets you upload one or more personal notes (PDF, DOCX, or TXT) and ask questions about them.  
 It uses semantic search to retrieve relevant sections and Google Gemini to generate grounded answers with source references.
