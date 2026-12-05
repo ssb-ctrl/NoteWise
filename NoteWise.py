@@ -31,6 +31,7 @@ try:
 except StreamlitSecretNotFoundError:
     pass
 
+
 def load_lottie_url(url: str):
     try:
         response = requests.get(url, timeout=5)
@@ -38,18 +39,22 @@ def load_lottie_url(url: str):
     except requests.exceptions.RequestException:
         return None
 
+
 def _extract_pdf(file_bytes: bytes, filename: str) -> list[dict[str, Any]]:
     reader = PdfReader(BytesIO(file_bytes))
     pages = []
     for page_number, page in enumerate(reader.pages, start=1):
         text = page.extract_text() or ""
         if text.strip():
-            pages.append({
-                "text": text,
-                "source": filename,
-                "page": page_number,
-            })
+            pages.append(
+                {
+                    "text": text,
+                    "source": filename,
+                    "page": page_number,
+                }
+            )
     return pages
+
 
 def _extract_docx(file_bytes: bytes, filename: str) -> list[dict[str, Any]]:
     document = Document(BytesIO(file_bytes))
@@ -57,9 +62,11 @@ def _extract_docx(file_bytes: bytes, filename: str) -> list[dict[str, Any]]:
     text = "\n".join(paragraph for paragraph in paragraphs if paragraph)
     return [{"text": text, "source": filename, "page": None}] if text else []
 
+
 def _extract_txt(file_bytes: bytes, filename: str) -> list[dict[str, Any]]:
     text = file_bytes.decode("utf-8", errors="replace")
     return [{"text": text, "source": filename, "page": None}] if text.strip() else []
+
 
 @st.cache_data(show_spinner=False)
 def extract_documents(file_payloads: tuple[tuple[str, str, bytes], ...]):
@@ -88,10 +95,12 @@ def extract_documents(file_payloads: tuple[tuple[str, str, bytes], ...]):
         for section in sections:
             documents = splitter.create_documents(
                 [section["text"]],
-                metadatas=[{
-                    "source": section["source"],
-                    "page": section["page"],
-                }],
+                metadatas=[
+                    {
+                        "source": section["source"],
+                        "page": section["page"],
+                    }
+                ],
             )
             chunks.extend(
                 {
@@ -108,6 +117,7 @@ def extract_documents(file_payloads: tuple[tuple[str, str, bytes], ...]):
         chunk["metadata"] for chunk in chunks
     )
 
+
 @st.cache_resource(show_spinner=False)
 def build_vector_store(
     chunk_texts: tuple[str, ...],
@@ -119,14 +129,16 @@ def build_vector_store(
         api_key=api_key,
     )
     return FAISS.from_texts(
-    list(chunk_texts),
-    embeddings,
-    metadatas=list(chunk_metadata),
+        list(chunk_texts),
+        embeddings,
+        metadatas=list(chunk_metadata),
     )
+
 
 def format_source(metadata: dict[str, Any]) -> str:
     page = metadata.get("page")
     return f"{metadata['source']}" + (f", page {page}" if page else "")
+
 
 def answer_question(vector_store, user_query: str, api_key: str | None):
     matching_chunks = vector_store.similarity_search(user_query, k=5)
@@ -138,30 +150,36 @@ def answer_question(vector_store, user_query: str, api_key: str | None):
         )
     context = "\n\n".join(context_parts)
 
-    prompt = ChatPromptTemplate.from_messages([
-        (
-            "system",
-            """You answer questions using only the supplied note excerpts.
+    prompt = ChatPromptTemplate.from_messages(
+        [
+            (
+                "system",
+                """You answer questions using only the supplied note excerpts.
 If the excerpts do not contain enough evidence, say exactly that you could not find
 the answer in the uploaded notes. Do not use outside knowledge or invent details.
 Keep the answer clear and concise. Add citations like [filename, page N] after
 claims when a page is available; for non-PDF files cite [filename].""",
-    ),
-    ("human", "Note excerpts:\n{context}\n\nQuestion: {input}"),
-    ])
+            ),
+            ("human", "Note excerpts:\n{context}\n\nQuestion: {input}"),
+        ]
+    )
     llm = ChatGoogleGenerativeAI(
-        model="gemini-2.5-flash",
-    temperature=0.3,
-    max_tokens=1000,
-    api_key=api_key,
+        model="gemini-3.5-flash",
+        temperature=0.3,
+        max_tokens=1000,
+        api_key=api_key,
     )
     chain = prompt | llm | StrOutputParser()
     return chain.invoke({"context": context, "input": user_query}), matching_chunks
 
-st.markdown("""
+
+st.markdown(
+    """
 <style>
 ...
-""", unsafe_allow_html=True)
+""",
+    unsafe_allow_html=True,
+)
 st.markdown("## NoteWise")
 st.caption("Upload your notes and ask questions grounded in their content")
 
@@ -243,18 +261,23 @@ if uploaded_files:
                     output, matching_chunks = answer_question(
                         vector_store, user_query, GOOGLE_API_KEY
                     )
-                    sources = list(dict.fromkeys(
-                        format_source(document.metadata)
-                        for document in matching_chunks
-                    ))
+                    sources = list(
+                        dict.fromkeys(
+                            format_source(document.metadata)
+                            for document in matching_chunks
+                        )
+                    )
                     st.markdown(output)
                     with st.expander("Sources"):
                         for source in sources:
                             st.write(source)
-                    st.session_state.messages.append({
-                        "role": "assistant",
-                        "content": output,
-                        "sources": sources,
-                    })
+                    st.session_state.messages.append(
+                        {
+                            "role": "assistant",
+                            "content": output,
+                            "sources": sources,
+                        }
+                    )
                 except Exception as error:
                     st.error(str(error))
+
